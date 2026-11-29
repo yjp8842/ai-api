@@ -1,0 +1,29 @@
+# Build output
+bin/
+dist/
+*.exe
+*.test
+*.out
+coverage.*
+
+# Secrets: settings and credentials come from .env (copy .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# Logs and scratch
+*.log
+tmp/
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
