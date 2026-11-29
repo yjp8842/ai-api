@@ -1,7 +1,7 @@
 // Command ai-api is the AI-MCMP open API Facade: CB-Tumblebug and AI-App
 // behind /v1/infra/* and /v1/app/*. In mock mode it serves the saved
 // integration-VM responses and simulates writes; in live mode it calls the
-// frameworks, and changes state only with AIAPI_ACTIONS=true.
+// frameworks, and changes state only with AIAPI_MODE=live-write.
 package main
 
 import (
@@ -41,6 +41,9 @@ func main() {
 	if err != nil {
 		log.Error("config", "err", err)
 		os.Exit(2)
+	}
+	if _, ok := os.LookupEnv("AIAPI_ACTIONS"); ok {
+		log.Warn("AIAPI_ACTIONS is no longer read: writes go out only with AIAPI_MODE=live-write")
 	}
 
 	srv := &api.Server{NS: cfg.Namespace, Mode: string(cfg.Mode), Actions: cfg.Actions, Log: log}

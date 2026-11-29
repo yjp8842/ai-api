@@ -5,7 +5,7 @@
 help:
 	@grep -E '^[a-z-]+:.*## ' Makefile | sed -e 's/:.*## /\t/'
 
-run: build ## AI-API on :8081 with .env (mock unless AIAPI_MODE=live)
+run: build ## AI-API on :8081 with .env (AIAPI_MODE: mock, live, live-write)
 	./bin/ai-api
 
 build: ## binary into bin/

@@ -192,11 +192,11 @@ func (s *Server) handleErr(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 // write guards a state-changing route: live mode sends it only with
-// AIAPI_ACTIONS=true.
+// AIAPI_MODE=live-write.
 func (s *Server) write(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.Actions {
-			s.fail(w, r, http.StatusNotImplemented, "NOT_ENABLED", "상태를 바꾸는 요청이 꺼져 있습니다 (live 모드에서 AIAPI_ACTIONS=true일 때만 보냄)", nil)
+			s.fail(w, r, http.StatusNotImplemented, "NOT_ENABLED", "상태를 바꾸는 요청이 꺼져 있습니다 (AIAPI_MODE=live-write일 때만 보냄)", nil)
 			return
 		}
 		h(w, r)

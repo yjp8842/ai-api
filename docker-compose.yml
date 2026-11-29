@@ -21,6 +21,5 @@ services:
         required: false
     environment:
       AIAPI_MODE: ${AIAPI_MODE:-mock}
-      AIAPI_ACTIONS: ${AIAPI_ACTIONS:-false}
       TB_URL: ${AIAPI_TB_URL:-http://host.docker.internal:1323/tumblebug}
       AIAPP_URL: ${AIAPI_AIAPP_URL:-http://host.docker.internal:8090/aiapp}

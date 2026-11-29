@@ -9,6 +9,14 @@ import (
 )
 
 // Mode selects where the upstream data comes from.
+//
+// AIAPI_MODE is the one switch, with three values:
+//
+//	mock        saved integration-VM responses, writes simulated in memory
+//	live        CB-Tumblebug and AI-App, reads only (every write answers 501)
+//	live-write  CB-Tumblebug and AI-App, writes go out (real VMs, CSP cost)
+//
+// live and live-write both give ModeLive; live-write also sets Actions.
 type Mode string
 
 const (
@@ -18,6 +26,9 @@ const (
 	// ModeLive calls CB-Tumblebug and AI-App.
 	ModeLive Mode = "live"
 )
+
+// LiveWrite is the AIAPI_MODE value for live mode with writes on.
+const LiveWrite = "live-write"
 
 type Config struct {
 	Addr        string
@@ -33,9 +44,9 @@ type Config struct {
 	TBUser     string
 	TBPassword string
 
-	// Actions lets live mode change state (create nodes, deploy, control).
-	// Off by default: live mode then only reads, and every write answers 501.
-	// Mock mode always simulates writes.
+	// Actions lets writes through (create nodes, deploy, control): on with
+	// AIAPI_MODE=live-write, and in mock mode (simulated). AIAPI_MODE=live
+	// only reads, and every write answers 501.
 	Actions bool
 
 	UpstreamTimeout time.Duration
@@ -66,7 +77,6 @@ func envFloat(key string, def float64) (float64, error) {
 func Load() (Config, error) {
 	c := Config{
 		Addr:        env("AIAPI_ADDR", ":8081"),
-		Mode:        Mode(env("AIAPI_MODE", string(ModeMock))),
 		FixturesDir: env("AIAPI_FIXTURES_DIR", ""),
 		Namespace:   env("NS_ID", "gpu-vm"),
 		AIAppURL:    env("AIAPP_URL", "http://localhost:8090/aiapp"),
@@ -75,12 +85,15 @@ func Load() (Config, error) {
 		TBUser:      env("TB_API_USERNAME", ""),
 		TBPassword:  env("TB_API_PASSWORD", ""),
 	}
-	switch v := env("AIAPI_ACTIONS", "false"); v {
-	case "true", "1":
-		c.Actions = true
-	case "false", "0":
+	switch v := env("AIAPI_MODE", string(ModeMock)); v {
+	case string(ModeMock):
+		c.Mode, c.Actions = ModeMock, true // simulated, nothing leaves the process
+	case string(ModeLive):
+		c.Mode = ModeLive
+	case LiveWrite:
+		c.Mode, c.Actions = ModeLive, true
 	default:
-		return c, fmt.Errorf("AIAPI_ACTIONS must be true or false, got %q", v)
+		return c, fmt.Errorf("AIAPI_MODE must be mock, live or live-write, got %q", v)
 	}
 	timeout, err := envFloat("AIAPI_UPSTREAM_TIMEOUT_SECONDS", 30)
 	if err != nil {
@@ -90,16 +103,8 @@ func Load() (Config, error) {
 	if c.MockSpeed, err = envFloat("AIAPI_MOCK_SPEED", 1); err != nil {
 		return c, err
 	}
-	switch c.Mode {
-	case ModeMock, ModeLive:
-	default:
-		return c, fmt.Errorf("AIAPI_MODE must be mock or live, got %q", c.Mode)
-	}
 	if c.Mode == ModeLive && (c.TBUser == "" || c.TBPassword == "") {
 		return c, fmt.Errorf("live mode needs TB_API_USERNAME and TB_API_PASSWORD")
-	}
-	if c.Mode == ModeMock {
-		c.Actions = true // simulated, nothing leaves the process
 	}
 	return c, nil
 }

@@ -8,7 +8,9 @@ info:
     Every answer is the envelope {data, meta{traceId, mode, total?, limit?, offset?}, error{code, message, details?}}.
     A request may send X-Trace-Id; it is kept and passed to the frameworks.
     Authentication sits in front of this service (API Gateway) and is not part of this phase.
-    Writes (POST/DELETE that change state) answer 501 NOT_ENABLED in live mode unless AIAPI_ACTIONS=true.
+    AIAPI_MODE sets the mode: mock (saved responses, writes simulated), live (frameworks, reads only),
+    live-write (frameworks, writes go out). meta.mode says mock or live; /v1/status actions says whether writes go out.
+    Writes (POST/DELETE that change state) answer 501 NOT_ENABLED under AIAPI_MODE=live.
 servers:
   - url: http://localhost:8081
 components:

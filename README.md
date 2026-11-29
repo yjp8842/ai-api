@@ -44,8 +44,7 @@ make test
 
 | 환경변수 | 기본값 | 뜻 |
 | --- | --- | --- |
-| `AIAPI_MODE` | `mock` | `mock` 또는 `live` |
-| `AIAPI_ACTIONS` | `false` | live에서 쓰기 허용 (실제 VM 생성 · 배포, CSP 비용). mock은 늘 흉내 |
+| `AIAPI_MODE` | `mock` | `mock`: 받아 둔 응답, 쓰기는 흉내 · `live`: 실제 기관 API, 조회만(쓰기는 501) · `live-write`: 실제 기관 API, 쓰기까지 (실제 VM 생성 · 배포, CSP 비용) |
 | `AIAPI_ADDR` | `:8081` | 듣는 주소 |
 | `NS_ID` | `gpu-vm` | 요청에 `?ns=`가 없을 때의 Tumblebug 네임스페이스 |
 | `TB_URL`, `TB_API_USERNAME`, `TB_API_PASSWORD` | `http://localhost:1323/tumblebug` | Tumblebug Basic 인증 (live 필수) |
@@ -53,7 +52,7 @@ make test
 | `AIAPI_MOCK_SPEED` | `1` | mock 대기 배율 |
 | `AIAPI_UPSTREAM_TIMEOUT_SECONDS` | `30` | 기관 API 타임아웃 (노드 그룹 생성은 30분) |
 
-통합 VM에 붙여 실데이터를 보려면 SSH 터널(1323 · 8090)을 열고 `.env`의 `AIAPI_MODE=live`로 바꾼다.
+통합 VM에 붙여 실데이터를 보려면 SSH 터널(1323 · 8090)을 열고 `.env`의 `AIAPI_MODE=live`로 바꾼다. 실제 쓰기는 `live-write`이며, 시험 노드가 합의된 뒤에만 쓴다.
 
 ## 통합 VM 배포 (docker compose)
 
