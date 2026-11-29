@@ -1,0 +1,26 @@
+# AI-API on the integration VM:  docker compose up -d --build
+#
+# CB-Tumblebug (:1323) and AI-App (:8090) run on the same host in their own
+# compose projects; this container reaches them through host.docker.internal,
+# as AI-App does. Settings and credentials come from .env (git-ignored, the
+# same file a local run reads); the addresses below win over it.
+name: ai-api
+
+services:
+  ai-api:
+    build: .
+    image: ai-api:local
+    container_name: ai-api
+    restart: unless-stopped
+    ports:
+      - "${AIAPI_PORT:-8081}:8081"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      AIAPI_MODE: ${AIAPI_MODE:-mock}
+      AIAPI_ACTIONS: ${AIAPI_ACTIONS:-false}
+      TB_URL: ${AIAPI_TB_URL:-http://host.docker.internal:1323/tumblebug}
+      AIAPP_URL: ${AIAPI_AIAPP_URL:-http://host.docker.internal:8090/aiapp}

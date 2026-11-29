@@ -1,0 +1,6 @@
+bin
+.env
+*.pem
+.git
+.idea
+docs
