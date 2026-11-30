@@ -47,6 +47,10 @@ type Writer interface {
 	// without a terminate (there is no VM to terminate). Callers check the
 	// node is Failed first: on a running node it would orphan the VM.
 	DeleteFailedNode(ctx context.Context, ns, infra, node string) error
+	// DeleteNodeGroupSecurityGroup removes the security group CB-Tumblebug
+	// made for a node group ({infra}-{group}), which outlives the group's
+	// nodes. Callers check the group has no node left.
+	DeleteNodeGroupSecurityGroup(ctx context.Context, ns, infra, group string) error
 }
 
 // CreateTimeout bounds AddNodeGroup, which answers only once the VMs are
@@ -96,6 +100,14 @@ func (c *Client) DeleteNode(ctx context.Context, ns, infra, node string) error {
 // terminate CB-Tumblebug otherwise sends first.
 func (c *Client) DeleteFailedNode(ctx context.Context, ns, infra, node string) error {
 	return c.do(ctx, c.timeout*4, http.MethodDelete, infraPath(ns, infra)+"/node/"+url.PathEscape(node), url.Values{"option": {"force"}}, nil, nil)
+}
+
+// DeleteNodeGroupSecurityGroup is DELETE /ns/{ns}/resources/securityGroup/
+// {infra}-{group}, without force: CB-Tumblebug itself refuses a group still
+// associated with an object or in use by a VM on the CSP. Gone is ErrNotFound.
+func (c *Client) DeleteNodeGroupSecurityGroup(ctx context.Context, ns, infra, group string) error {
+	path := "/ns/" + url.PathEscape(ns) + "/resources/securityGroup/" + url.PathEscape(infra+"-"+group)
+	return c.do(ctx, c.timeout*4, http.MethodDelete, path, nil, nil, nil)
 }
 
 var _ Writer = (*Client)(nil)

@@ -147,6 +147,16 @@ paths:
         - $ref: '#/components/parameters/ns'
         - { name: force, in: query, schema: { type: boolean, default: false } }
       responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' }, '409': { $ref: '#/components/responses/OK' }, '501': { $ref: '#/components/responses/OK' } }
+  /v1/infra/infras/{infraId}/node-groups/{group}/security-group:
+    delete:
+      summary: >-
+        Delete the security group CB-Tumblebug made for a node group ({infraId}-{group}), which outlives its nodes.
+        409 while any node of the group exists; CB-Tumblebug also refuses a group still in use.
+      parameters:
+        - $ref: '#/components/parameters/infraId'
+        - { name: group, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/ns'
+      responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' }, '409': { $ref: '#/components/responses/OK' }, '501': { $ref: '#/components/responses/OK' } }
   /v1/infra/specs/{specId}:
     get:
       summary: A spec of the system namespace (GPU model, memory, count, cost, availabilityStatus · availabilityReason · availableZones)

@@ -171,6 +171,11 @@ func (v InfraSim) DeleteFailedNode(ctx context.Context, ns, infra, node string) 
 	return v.DeleteNode(ctx, ns, infra, node)
 }
 
+// DeleteNodeGroupSecurityGroup: the mock keeps no security groups.
+func (v InfraSim) DeleteNodeGroupSecurityGroup(context.Context, string, string, string) error {
+	return nil
+}
+
 // ---- app ----
 
 // CreateDeployment takes an aiapp.NewDeployment or a request map read back

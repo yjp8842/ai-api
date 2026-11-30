@@ -82,7 +82,7 @@ func TestWriteCalls(t *testing.T) {
 			_, _ = w.Write([]byte(`{"message":"image not found in region"}`))
 		case "/tb/ns/gpu-vm/control/infra/gpu-vm/node/svc-a-1":
 			_, _ = w.Write([]byte(`{"message":"suspended"}`))
-		case "/tb/ns/gpu-vm/infra/gpu-vm/node/svc-a-1":
+		case "/tb/ns/gpu-vm/infra/gpu-vm/node/svc-a-1", "/tb/ns/gpu-vm/resources/securityGroup/gpu-vm-svc-a":
 			_, _ = w.Write([]byte(`{"message":"deleted"}`))
 		default:
 			w.WriteHeader(404)
@@ -111,12 +111,16 @@ func TestWriteCalls(t *testing.T) {
 	if err := c.DeleteFailedNode(ctx, "gpu-vm", "gpu-vm", "svc-a-1"); err != nil {
 		t.Fatal(err)
 	}
+	if err := c.DeleteNodeGroupSecurityGroup(ctx, "gpu-vm", "gpu-vm", "svc-a"); err != nil {
+		t.Fatal(err)
+	}
 	want := []string{
 		"POST /tb/ns/gpu-vm/infra/gpu-vm/nodeGroupDynamicReview?",
 		"POST /tb/ns/gpu-vm/infra/gpu-vm/nodeGroupDynamic?",
 		"GET /tb/ns/gpu-vm/control/infra/gpu-vm/node/svc-a-1?action=suspend",
 		"DELETE /tb/ns/gpu-vm/infra/gpu-vm/node/svc-a-1?",
 		"DELETE /tb/ns/gpu-vm/infra/gpu-vm/node/svc-a-1?option=force",
+		"DELETE /tb/ns/gpu-vm/resources/securityGroup/gpu-vm-svc-a?",
 	}
 	if strings.Join(seen, "\n") != strings.Join(want, "\n") {
 		t.Errorf("calls:\n%s", strings.Join(seen, "\n"))

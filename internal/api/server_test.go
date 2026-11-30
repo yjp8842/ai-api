@@ -267,8 +267,15 @@ func TestStockOutAndFailedNodeDelete(t *testing.T) {
 	if code, e, _ := call(t, s, "DELETE", "/v1/infra/infras/gpu-vm/nodes/aws-2?force=true", "", nil); code != 409 || e.Error.Code != "CONFLICT" {
 		t.Fatalf("force on a running node must be refused: %d %+v", code, e.Error)
 	}
+	sg := "/v1/infra/infras/gpu-vm/node-groups/svc-x/security-group"
+	if code, e, _ := call(t, s, "DELETE", sg, "", nil); code != 409 || e.Error.Code != "CONFLICT" {
+		t.Fatalf("the security group of a group with a node left must stay: %d %+v", code, e.Error)
+	}
 	if code, _, _ := call(t, s, "DELETE", "/v1/infra/infras/gpu-vm/nodes/svc-x-1?force=true", "", nil); code != 200 {
 		t.Fatalf("force delete of a failed node: %d", code)
+	}
+	if code, e, _ := call(t, s, "DELETE", sg, "", nil); code != 200 {
+		t.Fatalf("security group of an empty group: %d %+v", code, e.Error)
 	}
 	if code, _, _ := call(t, s, "GET", "/v1/infra/infras/gpu-vm/nodes/svc-x-1", "", nil); code != 404 {
 		t.Fatalf("record should be gone: %d", code)

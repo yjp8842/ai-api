@@ -79,6 +79,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/infra/infras/{infraId}/node-groups", s.write(s.addNodeGroup))
 	mux.HandleFunc("POST /v1/infra/infras/{infraId}/nodes/{nodeId}/{action}", s.write(s.controlNode))
 	mux.HandleFunc("DELETE /v1/infra/infras/{infraId}/nodes/{nodeId}", s.write(s.deleteNode))
+	mux.HandleFunc("DELETE /v1/infra/infras/{infraId}/node-groups/{group}/security-group", s.write(s.deleteNodeGroupSG))
 
 	mux.HandleFunc("GET /v1/app/runtimes", s.runtimes)
 	mux.HandleFunc("GET /v1/app/models", s.models)
@@ -441,6 +442,29 @@ func (s *Server) deleteNode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.send(w, r, http.StatusOK, map[string]string{"nodeId": node}, Meta{})
+}
+
+// deleteNodeGroupSG removes the security group of a node group that has no
+// node left (a failed creation, or a deleted service). It is refused while
+// any node of the group exists, so it never touches a running group.
+func (s *Server) deleteNodeGroupSG(w http.ResponseWriter, r *http.Request) {
+	ns, infra, group := s.ns(r), r.PathValue("infraId"), r.PathValue("group")
+	nodes, err := s.Infra.Nodes(r.Context(), ns)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	for _, n := range nodes {
+		if n.InfraID == infra && n.NodeGroupID == group {
+			s.fail(w, r, http.StatusConflict, "CONFLICT", "노드가 남아 있는 노드 그룹의 보안 그룹은 지우지 않습니다: "+n.ID, nil)
+			return
+		}
+	}
+	if err := s.Infra.DeleteNodeGroupSecurityGroup(r.Context(), ns, infra, group); err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	s.send(w, r, http.StatusOK, map[string]string{"securityGroupId": infra + "-" + group}, Meta{})
 }
 
 // ---- app (AI-App) ----

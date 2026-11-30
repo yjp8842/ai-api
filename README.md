@@ -29,6 +29,7 @@ BESP가 맡은 AI-API 저장소다. 컨소시엄 각 기관의 API를 표준 규
 | POST `/v1/infra/infras/{infra}/node-groups/review`, `/node-groups` | 노드 그룹 추가 검토 · 생성 (생성은 VM이 준비될 때까지 응답을 붙잡음). `zone`으로 리전 안의 zone을 고를 수 있음. 실패하면 노드가 Failed로 남고, 노드 조회의 `failure.class`(`ZoneCapacity` · `RegionCapacity` · `AccountQuota` …)로 이유를 앎 |
 | POST `/v1/infra/infras/{infra}/nodes/{node}/{suspend\|resume\|reboot\|terminate}` | 노드 제어 |
 | DELETE `/v1/infra/infras/{infra}/nodes/{node}` | 노드 기록 삭제 (terminate 뒤 Terminated로 남은 기록). `?force=true`는 생성에 실패한(Failed) 노드의 기록만 terminate 없이 지움. 다른 상태면 409 — 실행 중인 VM의 기록만 지워 VM과 비용이 남는 일을 막음 |
+| DELETE `/v1/infra/infras/{infra}/node-groups/{group}/security-group` | 노드 그룹의 보안 그룹(`{infra}-{group}`) 삭제. 노드가 지워져도 남는 것이라 따로 지움. 그 그룹에 노드가 남아 있으면 409 |
 | GET `/v1/app/runtimes`, `/v1/app/models?q=&runtimeId=&…`, `/v1/app/models/{id}`, `/v1/app/apps` | 카탈로그. `q`는 걸러진 카탈로그 전체에서 이름 검색 |
 | GET `/v1/app/deployments`, `/{id}`, `/{id}/progress`, `/{id}/logs` | 배포 조회. 기록에 env · compose 원문은 없음, 로그의 키 · 비밀번호는 가림 |
 | POST `/v1/app/deployments`, `/{id}/redeploy`, DELETE `/{id}` | 배포, 같은 요청 다시 보내기(env 일부만 바꾸고 나머지는 AI-API 안에 둠), 내리기 |
