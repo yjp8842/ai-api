@@ -378,6 +378,18 @@ func (w *World) AddNode(n tumblebug.Node, s tumblebug.Spec) {
 	}
 }
 
+// SetNodeFailed marks a node Failed with CB-Tumblebug's failure record.
+func (w *World) SetNodeFailed(infraID, nodeID, msg string, f *tumblebug.ProvisioningFailure) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for i := range w.nodes {
+		if w.nodes[i].InfraID == infraID && w.nodes[i].ID == nodeID {
+			w.nodes[i].Status, w.nodes[i].TargetStatus, w.nodes[i].TargetAction = "Failed", "", "Complete"
+			w.nodes[i].SystemMessage, w.nodes[i].Failure = msg, f
+		}
+	}
+}
+
 func (w *World) SetNodeStatus(infraID, nodeID, status string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()

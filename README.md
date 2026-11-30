@@ -26,9 +26,9 @@ BESP가 맡은 AI-API 저장소다. 컨소시엄 각 기관의 API를 표준 규
 | --- | --- |
 | GET `/v1/status` | 모드, 쓰기 허용 여부, Tumblebug · AI-App 상태 |
 | GET `/v1/infra/connections`, `/v1/infra/nodes`, `/v1/infra/infras/{infra}/nodes/{node}`, `/v1/infra/specs/{spec}` | 조회 |
-| POST `/v1/infra/infras/{infra}/node-groups/review`, `/node-groups` | 노드 그룹 추가 검토 · 생성 (생성은 VM이 준비될 때까지 응답을 붙잡음) |
+| POST `/v1/infra/infras/{infra}/node-groups/review`, `/node-groups` | 노드 그룹 추가 검토 · 생성 (생성은 VM이 준비될 때까지 응답을 붙잡음). `zone`으로 리전 안의 zone을 고를 수 있음. 실패하면 노드가 Failed로 남고, 노드 조회의 `failure.class`(`ZoneCapacity` · `RegionCapacity` · `AccountQuota` …)로 이유를 앎 |
 | POST `/v1/infra/infras/{infra}/nodes/{node}/{suspend\|resume\|reboot\|terminate}` | 노드 제어 |
-| DELETE `/v1/infra/infras/{infra}/nodes/{node}` | 노드 기록 삭제 (terminate 뒤 Terminated로 남은 기록) |
+| DELETE `/v1/infra/infras/{infra}/nodes/{node}` | 노드 기록 삭제 (terminate 뒤 Terminated로 남은 기록). `?force=true`는 생성에 실패한(Failed) 노드의 기록만 terminate 없이 지움. 다른 상태면 409 — 실행 중인 VM의 기록만 지워 VM과 비용이 남는 일을 막음 |
 | GET `/v1/app/runtimes`, `/v1/app/models?q=&runtimeId=&…`, `/v1/app/models/{id}`, `/v1/app/apps` | 카탈로그. `q`는 걸러진 카탈로그 전체에서 이름 검색 |
 | GET `/v1/app/deployments`, `/{id}`, `/{id}/progress`, `/{id}/logs` | 배포 조회. 기록에 env · compose 원문은 없음, 로그의 키 · 비밀번호는 가림 |
 | POST `/v1/app/deployments`, `/{id}/redeploy`, DELETE `/{id}` | 배포, 같은 요청 다시 보내기(env 일부만 바꾸고 나머지는 AI-API 안에 둠), 내리기 |
@@ -50,6 +50,7 @@ make test
 | `TB_URL`, `TB_API_USERNAME`, `TB_API_PASSWORD` | `http://localhost:1323/tumblebug` | Tumblebug Basic 인증 (live 필수) |
 | `AIAPP_URL`, `AIAPP_AUTH_TOKEN` | `http://localhost:8090/aiapp` | AI-App (토큰은 있으면 붙임) |
 | `AIAPI_MOCK_SPEED` | `1` | mock 대기 배율 |
+| `AIAPI_MOCK_SOLD_OUT` | 없음 | mock에서 재고 부족을 흉내 냄. 쉼표로 `specId@zone`(그 zone만) 또는 `specId`(리전 전체). 예: `aws+us-east-1+g6.2xlarge@us-east-1a` |
 | `AIAPI_UPSTREAM_TIMEOUT_SECONDS` | `30` | 기관 API 타임아웃 (노드 그룹 생성은 30분) |
 
 통합 VM에 붙여 실데이터를 보려면 SSH 터널(1323 · 8090)을 열고 `.env`의 `AIAPI_MODE=live`로 바꾼다. 실제 쓰기는 `live-write`이며, 시험 노드가 합의된 뒤에만 쓴다.

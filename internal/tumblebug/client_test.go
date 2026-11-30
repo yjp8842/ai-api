@@ -73,7 +73,7 @@ func TestWriteCalls(t *testing.T) {
 		case "/tb/ns/gpu-vm/infra/gpu-vm/nodeGroupDynamicReview":
 			var req tumblebug.NodeGroupReq
 			_ = json.NewDecoder(r.Body).Decode(&req)
-			if req.Name != "svc-a" || req.ImageID != "ami-1" || req.NodeGroupSize != 1 || req.Label["managed-by"] != "ai-mcmp-portal" {
+			if req.Name != "svc-a" || req.ImageID != "ami-1" || req.NodeGroupSize != 1 || req.Label["managed-by"] != "ai-mcmp-portal" || req.Zone != "us-east-1b" {
 				t.Errorf("review body: %+v", req)
 			}
 			_, _ = w.Write([]byte(`{"canCreate":true,"status":"Ready","estimatedCost":"$0.98/hour"}`))
@@ -91,7 +91,7 @@ func TestWriteCalls(t *testing.T) {
 	defer s.Close()
 	c := tumblebug.NewClient(s.URL+"/tb", "user", "pw", 5*time.Second)
 	ctx := context.Background()
-	req := tumblebug.NodeGroupReq{Name: "svc-a", SpecID: "aws+us-east-1+g6.2xlarge", ImageID: "ami-1", NodeGroupSize: 1, Label: map[string]string{"managed-by": "ai-mcmp-portal"}}
+	req := tumblebug.NodeGroupReq{Name: "svc-a", SpecID: "aws+us-east-1+g6.2xlarge", ImageID: "ami-1", NodeGroupSize: 1, Label: map[string]string{"managed-by": "ai-mcmp-portal"}, Zone: "us-east-1b"}
 
 	rv, err := c.ReviewNodeGroup(ctx, "gpu-vm", "gpu-vm", req)
 	if err != nil || !rv.CanCreate || rv.EstimatedCost == "" {
@@ -108,11 +108,15 @@ func TestWriteCalls(t *testing.T) {
 	if err := c.DeleteNode(ctx, "gpu-vm", "gpu-vm", "svc-a-1"); err != nil {
 		t.Fatal(err)
 	}
+	if err := c.DeleteFailedNode(ctx, "gpu-vm", "gpu-vm", "svc-a-1"); err != nil {
+		t.Fatal(err)
+	}
 	want := []string{
 		"POST /tb/ns/gpu-vm/infra/gpu-vm/nodeGroupDynamicReview?",
 		"POST /tb/ns/gpu-vm/infra/gpu-vm/nodeGroupDynamic?",
 		"GET /tb/ns/gpu-vm/control/infra/gpu-vm/node/svc-a-1?action=suspend",
 		"DELETE /tb/ns/gpu-vm/infra/gpu-vm/node/svc-a-1?",
+		"DELETE /tb/ns/gpu-vm/infra/gpu-vm/node/svc-a-1?option=force",
 	}
 	if strings.Join(seen, "\n") != strings.Join(want, "\n") {
 		t.Errorf("calls:\n%s", strings.Join(seen, "\n"))
@@ -137,5 +141,25 @@ func TestNodeFillsInfraID(t *testing.T) {
 	}
 	if n.InfraID != "gpu-vm" || n.ID != "svc-a-1" {
 		t.Errorf("node: infraId %q id %q", n.InfraID, n.ID)
+	}
+}
+
+// The failed node CB-Tumblebug 0.13.8 left on 11/30 (GCP us-central1-a
+// stock-out), trimmed: the failure record must come through the adapter.
+func TestFailedNodeCarriesFailure(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"ai-svc-gcp-01-2","nodeGroupId":"ai-svc-gcp-01","status":"Failed",
+			"systemMessage":"Operation errors: The zone 'projects/p/zones/us-central1-a' does not have enough resources available to fulfill the request. (state:STOCKOUT)",
+			"failure":{"class":"ZoneCapacity","retryable":true,"retryHint":"differentZone","cspErrorCode":"STOCKOUT","attemptedZone":"us-central1-a"}}`))
+	}))
+	defer s.Close()
+	c := tumblebug.NewClient(s.URL+"/tb", "user", "pw", 5*time.Second)
+	n, err := c.Node(context.Background(), "gpu-vm", "gpu-vm", "ai-svc-gcp-01-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := n.Failure
+	if n.Status != "Failed" || f == nil || f.Class != tumblebug.FailureZoneCapacity || f.CSPErrorCode != "STOCKOUT" || f.AttemptedZone != "us-central1-a" || !strings.Contains(n.SystemMessage, "STOCKOUT") {
+		t.Fatalf("failed node: %+v %+v", n, f)
 	}
 }

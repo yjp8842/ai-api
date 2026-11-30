@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -52,6 +53,9 @@ type Config struct {
 	UpstreamTimeout time.Duration
 	// MockSpeed scales the simulated waits in mock mode (1 = demo pace).
 	MockSpeed float64
+	// MockSoldOut lists simulated stock-outs in mock mode
+	// (AIAPI_MOCK_SOLD_OUT, comma-separated "specId" or "specId@zone").
+	MockSoldOut []string
 }
 
 func env(key, def string) string {
@@ -102,6 +106,11 @@ func Load() (Config, error) {
 	c.UpstreamTimeout = time.Duration(timeout * float64(time.Second))
 	if c.MockSpeed, err = envFloat("AIAPI_MOCK_SPEED", 1); err != nil {
 		return c, err
+	}
+	for _, v := range strings.Split(env("AIAPI_MOCK_SOLD_OUT", ""), ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			c.MockSoldOut = append(c.MockSoldOut, v)
+		}
 	}
 	if c.Mode == ModeLive && (c.TBUser == "" || c.TBPassword == "") {
 		return c, fmt.Errorf("live mode needs TB_API_USERNAME and TB_API_PASSWORD")

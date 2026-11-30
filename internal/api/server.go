@@ -413,12 +413,34 @@ func (s *Server) controlNode(w http.ResponseWriter, r *http.Request) {
 }
 
 // deleteNode removes a node record; terminate it first (…/terminate).
+// ?force=true removes the record of a node whose creation failed, without
+// a terminate; it is refused for any node not in Failed, since dropping the
+// record of a running VM would leave the VM (and its cost) behind.
 func (s *Server) deleteNode(w http.ResponseWriter, r *http.Request) {
-	if err := s.Infra.DeleteNode(r.Context(), s.ns(r), r.PathValue("infraId"), r.PathValue("nodeId")); err != nil {
+	ns, infra, node := s.ns(r), r.PathValue("infraId"), r.PathValue("nodeId")
+	force, ok := boolParam(r, "force")
+	if !ok {
+		s.fail(w, r, http.StatusBadRequest, "VALIDATION", "force는 true/false입니다", nil)
+		return
+	}
+	del := s.Infra.DeleteNode
+	if force != nil && *force {
+		n, err := s.Infra.Node(r.Context(), ns, infra, node)
+		if err != nil {
+			s.handleErr(w, r, err)
+			return
+		}
+		if n.Status != "Failed" {
+			s.fail(w, r, http.StatusConflict, "CONFLICT", "force 삭제는 생성에 실패한(Failed) 노드에만 씁니다. 지금 상태: "+n.Status, nil)
+			return
+		}
+		del = s.Infra.DeleteFailedNode
+	}
+	if err := del(r.Context(), ns, infra, node); err != nil {
 		s.handleErr(w, r, err)
 		return
 	}
-	s.send(w, r, http.StatusOK, map[string]string{"nodeId": r.PathValue("nodeId")}, Meta{})
+	s.send(w, r, http.StatusOK, map[string]string{"nodeId": node}, Meta{})
 }
 
 // ---- app (AI-App) ----

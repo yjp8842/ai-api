@@ -14,6 +14,7 @@ import (
 	"ai-api/internal/api"
 	"ai-api/internal/fixtures"
 	"ai-api/internal/mock"
+	"ai-api/internal/tumblebug"
 )
 
 type env struct {
@@ -244,5 +245,41 @@ func TestCreateDeployRedeployRemove(t *testing.T) {
 	}
 	if code, _, _ := call(t, s, "GET", "/v1/infra/infras/gpu-vm/nodes/svc-a-1", "", nil); code != 404 {
 		t.Errorf("deleted node should be gone: %d", code)
+	}
+}
+
+// A stock-out leaves a Failed node with its failure class; force removes only
+// such a record, never a running node's.
+func TestStockOutAndFailedNodeDelete(t *testing.T) {
+	s, sim := newServer(t, true)
+	sim.SoldOut = map[string]bool{"aws+us-east-1+g6.2xlarge@us-east-1a": true}
+	body := `{"name":"svc-x","specId":"aws+us-east-1+g6.2xlarge","imageId":"ami-04d7347cf1033bb39","label":{"managed-by":"ai-mcmp-portal"}}`
+	if code, e, _ := call(t, s, "POST", "/v1/infra/infras/gpu-vm/node-groups", body, nil); code < 500 || e.Error == nil {
+		t.Fatalf("a stock-out should fail the add: %d %+v", code, e.Error)
+	}
+	var n tumblebug.Node
+	if code, _, _ := call(t, s, "GET", "/v1/infra/infras/gpu-vm/nodes/svc-x-1", "", &n); code != 200 {
+		t.Fatalf("failed node should stay readable: %d", code)
+	}
+	if n.Status != "Failed" || n.Failure == nil || n.Failure.Class != tumblebug.FailureZoneCapacity || n.Failure.AttemptedZone != "us-east-1a" || n.Region.Zone != "us-east-1a" {
+		t.Fatalf("failed node: %+v %+v", n, n.Failure)
+	}
+	if code, e, _ := call(t, s, "DELETE", "/v1/infra/infras/gpu-vm/nodes/aws-2?force=true", "", nil); code != 409 || e.Error.Code != "CONFLICT" {
+		t.Fatalf("force on a running node must be refused: %d %+v", code, e.Error)
+	}
+	if code, _, _ := call(t, s, "DELETE", "/v1/infra/infras/gpu-vm/nodes/svc-x-1?force=true", "", nil); code != 200 {
+		t.Fatalf("force delete of a failed node: %d", code)
+	}
+	if code, _, _ := call(t, s, "GET", "/v1/infra/infras/gpu-vm/nodes/svc-x-1", "", nil); code != 404 {
+		t.Fatalf("record should be gone: %d", code)
+	}
+	// Another zone of the same spec has stock.
+	body = `{"name":"svc-x-r2","specId":"aws+us-east-1+g6.2xlarge","imageId":"ami-04d7347cf1033bb39","zone":"us-east-1b"}`
+	if code, e, _ := call(t, s, "POST", "/v1/infra/infras/gpu-vm/node-groups", body, nil); code != 201 {
+		t.Fatalf("add in another zone: %d %+v", code, e.Error)
+	}
+	call(t, s, "GET", "/v1/infra/infras/gpu-vm/nodes/svc-x-r2-1", "", &n)
+	if n.Status != "Running" || n.Region.Zone != "us-east-1b" {
+		t.Fatalf("node in the other zone: %+v", n)
 	}
 }

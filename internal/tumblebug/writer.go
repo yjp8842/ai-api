@@ -18,6 +18,9 @@ type NodeGroupReq struct {
 	RootDiskSize  int               `json:"rootDiskSize,omitempty"`
 	Description   string            `json:"description,omitempty"`
 	Label         map[string]string `json:"label,omitempty"`
+	// Zone pins the node to one zone of the spec's region. Empty lets
+	// CB-Tumblebug pick a zone that offers the spec.
+	Zone string `json:"zone,omitempty"`
 }
 
 // NodeGroupReview is the answer of nodeGroupDynamicReview
@@ -40,6 +43,10 @@ type Writer interface {
 	// DeleteNode removes the node from the infra (after terminate, the
 	// record stays as Terminated until it is deleted).
 	DeleteNode(ctx context.Context, ns, infra, node string) error
+	// DeleteFailedNode removes the record of a node whose creation failed,
+	// without a terminate (there is no VM to terminate). Callers check the
+	// node is Failed first: on a running node it would orphan the VM.
+	DeleteFailedNode(ctx context.Context, ns, infra, node string) error
 }
 
 // CreateTimeout bounds AddNodeGroup, which answers only once the VMs are
@@ -83,6 +90,12 @@ func (c *Client) ControlNode(ctx context.Context, ns, infra, node, action string
 // gone is ErrNotFound.
 func (c *Client) DeleteNode(ctx context.Context, ns, infra, node string) error {
 	return c.do(ctx, c.timeout*4, http.MethodDelete, infraPath(ns, infra)+"/node/"+url.PathEscape(node), nil, nil, nil)
+}
+
+// DeleteFailedNode is DELETE …/node/{node}?option=force, which skips the
+// terminate CB-Tumblebug otherwise sends first.
+func (c *Client) DeleteFailedNode(ctx context.Context, ns, infra, node string) error {
+	return c.do(ctx, c.timeout*4, http.MethodDelete, infraPath(ns, infra)+"/node/"+url.PathEscape(node), url.Values{"option": {"force"}}, nil, nil)
 }
 
 var _ Writer = (*Client)(nil)

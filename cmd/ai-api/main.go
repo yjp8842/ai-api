@@ -59,6 +59,13 @@ func main() {
 			os.Exit(2)
 		}
 		sim := mock.NewSim(w, cfg.MockSpeed)
+		sim.SoldOut = map[string]bool{}
+		for _, v := range cfg.MockSoldOut {
+			sim.SoldOut[v] = true
+		}
+		if len(cfg.MockSoldOut) > 0 {
+			log.Info("mock stock-outs", "soldOut", cfg.MockSoldOut)
+		}
 		srv.Infra, srv.App = sim.Infra(), sim.App()
 	case config.ModeLive:
 		srv.Infra = tumblebug.NewClient(cfg.TBURL, cfg.TBUser, cfg.TBPassword, cfg.UpstreamTimeout)

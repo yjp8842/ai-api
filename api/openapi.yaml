@@ -78,6 +78,7 @@ components:
         rootDiskSize: { type: integer }
         description: { type: string }
         label: { type: object, additionalProperties: { type: string } }
+        zone: { type: string, description: 'one zone of the spec''s region; empty lets CB-Tumblebug pick a zone that offers the spec', example: us-east-1b }
     NewDeployment:
       type: object
       required: [type, targets]
@@ -137,12 +138,18 @@ paths:
       parameters: [{ $ref: '#/components/parameters/infraId' }, { $ref: '#/components/parameters/nodeId' }, { $ref: '#/components/parameters/ns' }]
       responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' } }
     delete:
-      summary: Delete the node record (terminate first; a terminated node stays as Terminated until deleted)
-      parameters: [{ $ref: '#/components/parameters/infraId' }, { $ref: '#/components/parameters/nodeId' }, { $ref: '#/components/parameters/ns' }]
-      responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' }, '501': { $ref: '#/components/responses/OK' } }
+      summary: >-
+        Delete the node record (terminate first; a terminated node stays as Terminated until deleted).
+        force=true removes the record of a node whose creation failed, without a terminate; it is 409 for any node not in Failed.
+      parameters:
+        - $ref: '#/components/parameters/infraId'
+        - $ref: '#/components/parameters/nodeId'
+        - $ref: '#/components/parameters/ns'
+        - { name: force, in: query, schema: { type: boolean, default: false } }
+      responses: { '200': { $ref: '#/components/responses/OK' }, '404': { $ref: '#/components/responses/OK' }, '409': { $ref: '#/components/responses/OK' }, '501': { $ref: '#/components/responses/OK' } }
   /v1/infra/specs/{specId}:
     get:
-      summary: A spec of the system namespace (GPU model, memory, count, cost)
+      summary: A spec of the system namespace (GPU model, memory, count, cost, availabilityStatus · availabilityReason · availableZones)
       parameters: [{ name: specId, in: path, required: true, schema: { type: string } }]
       responses: { '200': { $ref: '#/components/responses/OK' } }
   /v1/infra/infras/{infraId}/node-groups/review:
@@ -153,7 +160,9 @@ paths:
       responses: { '200': { $ref: '#/components/responses/OK' } }
   /v1/infra/infras/{infraId}/node-groups:
     post:
-      summary: Add a node group to an existing infra (nodeGroupDynamic). Answers once the VMs are provisioned (minutes).
+      summary: >-
+        Add a node group to an existing infra (nodeGroupDynamic). Answers once the VMs are provisioned (minutes).
+        A failed creation leaves the node as Failed; read it for failure.class (ZoneCapacity, RegionCapacity, AccountQuota, ...).
       parameters: [{ $ref: '#/components/parameters/infraId' }, { $ref: '#/components/parameters/ns' }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NodeGroupReq' } } } }
       responses: { '201': { $ref: '#/components/responses/OK' }, '501': { $ref: '#/components/responses/OK' } }

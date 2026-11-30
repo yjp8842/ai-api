@@ -23,6 +23,11 @@ import (
 type Sim struct {
 	W     *World
 	Speed float64
+	// SoldOut simulates CSP stock-outs for the retry path: "specId@zone"
+	// fails in that zone (ZoneCapacity), "specId" in every zone of its
+	// region (RegionCapacity). The failed node stays as Failed, as in
+	// CB-Tumblebug.
+	SoldOut map[string]bool
 
 	mu       sync.Mutex
 	requests map[string]map[string]any // deployment ID -> request as sent, env included
@@ -95,14 +100,42 @@ func (v InfraSim) AddNodeGroup(_ context.Context, _, infra string, r tumblebug.N
 	if _, dup := v.s.W.Node(infra, id); dup {
 		return rejected("tumblebug", 409, "node already exists: "+id)
 	}
+	zone := r.Zone
+	if zone == "" && len(sp.AvailableZones) > 0 {
+		zone = sp.AvailableZones[0] // CB-Tumblebug places it in a zone that offers the spec
+	}
 	n := tumblebug.Node{ID: id, Name: id, InfraID: infra, NodeGroupID: r.Name, Status: "Creating", TargetStatus: "Running", TargetAction: "Create",
 		CreatedTime: time.Now().UTC().Format("2006-01-02 15:04:05"), SpecID: r.SpecID, ImageID: r.ImageID, CSPSpecName: sp.CSPSpecName,
-		ConnectionName: sp.ProviderName + "-" + sp.RegionName, Region: tumblebug.NodeRegion{Region: sp.RegionName},
+		ConnectionName: sp.ProviderName + "-" + sp.RegionName, Region: tumblebug.NodeRegion{Region: sp.RegionName, Zone: zone},
 		Label: r.Label, Description: r.Description, Image: tumblebug.NodeImage{OSType: "Ubuntu 24.04"}, SSHPort: 22}
 	v.s.W.AddNode(n, tumblebug.Spec{})
-	v.s.wait(4)
+	v.s.wait(2)
+	if class := v.s.soldOut(r.SpecID, zone); class != "" {
+		msg := fmt.Sprintf("simulated stock-out: %s in %s", sp.CSPSpecName, firstNonEmpty(zone, sp.RegionName))
+		v.s.W.SetNodeFailed(infra, id, msg, &tumblebug.ProvisioningFailure{Class: class, Retryable: true, AttemptedZone: zone,
+			CSPErrorCode: "InsufficientInstanceCapacity", Message: msg})
+		return rejected("tumblebug", 500, "VM "+id+": "+msg)
+	}
+	v.s.wait(2)
 	v.s.W.SetNodeRunning(infra, id, v.s.nextIP())
 	return nil
+}
+
+func (s *Sim) soldOut(specID, zone string) string {
+	switch {
+	case s.SoldOut[specID]:
+		return tumblebug.FailureRegionCapacity
+	case zone != "" && s.SoldOut[specID+"@"+zone]:
+		return tumblebug.FailureZoneCapacity
+	}
+	return ""
+}
+
+func firstNonEmpty(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
 
 func (v InfraSim) ControlNode(_ context.Context, _, infra, node, action string) error {
@@ -132,6 +165,10 @@ func (v InfraSim) DeleteNode(_ context.Context, _, infra, node string) error {
 	}
 	v.s.W.RemoveNode(infra, node)
 	return nil
+}
+
+func (v InfraSim) DeleteFailedNode(ctx context.Context, ns, infra, node string) error {
+	return v.DeleteNode(ctx, ns, infra, node)
 }
 
 // ---- app ----
