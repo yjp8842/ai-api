@@ -118,3 +118,24 @@ func TestWriteCalls(t *testing.T) {
 		t.Errorf("calls:\n%s", strings.Join(seen, "\n"))
 	}
 }
+
+// CB-Tumblebug's single-node answer has no infraId; the adapter fills it, or
+// a deployment built from it goes to AI-App without one.
+func TestNodeFillsInfraID(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/tb/ns/gpu-vm/infra/gpu-vm/node/svc-a-1" {
+			w.WriteHeader(404)
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":"svc-a-1","status":"Running","publicIP":"203.0.113.10"}`))
+	}))
+	defer s.Close()
+	c := tumblebug.NewClient(s.URL+"/tb", "user", "pw", 5*time.Second)
+	n, err := c.Node(context.Background(), "gpu-vm", "gpu-vm", "svc-a-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.InfraID != "gpu-vm" || n.ID != "svc-a-1" {
+		t.Errorf("node: infraId %q id %q", n.InfraID, n.ID)
+	}
+}

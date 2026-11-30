@@ -50,9 +50,17 @@ func infraPath(ns, infra string) string {
 	return "/ns/" + url.PathEscape(ns) + "/infra/" + url.PathEscape(infra)
 }
 
+// Node reads one node. CB-Tumblebug's single-node answer carries no infraId
+// (the node list does), so it is filled from the path.
 func (c *Client) Node(ctx context.Context, ns, infra, node string) (Node, error) {
 	var n Node
-	return n, c.get(ctx, infraPath(ns, infra)+"/node/"+url.PathEscape(node), &n)
+	if err := c.get(ctx, infraPath(ns, infra)+"/node/"+url.PathEscape(node), &n); err != nil {
+		return n, err
+	}
+	if n.InfraID == "" {
+		n.InfraID = infra
+	}
+	return n, nil
 }
 
 func (c *Client) ReviewNodeGroup(ctx context.Context, ns, infra string, r NodeGroupReq) (NodeGroupReview, error) {
